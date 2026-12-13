@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
+<meta name="theme-color" content="#05010d">
+<title>O céu que te viu a primeira vez · Eloísa</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#05010d;overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  
+  body {
+    background: radial-gradient(circle at 50% 50%, #1a0b2e 0%, #05010d 80%);
+    display: flex; align-items: center; justify-content: center;
+    perspective: 1500px;
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  .glow-bg {
+    position: absolute; width: 100vw; height: 100vw;
+    background: radial-gradient(circle, rgba(168,85,247,0.15) 0%, transparent 70%);
+    border-radius: 50%;
+    animation: pulseGlow 5s infinite alternate;
+    z-index: 0; pointer-events: none;
+  }
+  @keyframes pulseGlow {
+    0% { transform: scale(1); opacity: 0.5; }
+    100% { transform: scale(1.1); opacity: 1; }
+  }
+
+  /* ── CONTAINER DO QUADRO 3D ── */
+  .frame-container {
+    position: relative;
+    z-index: 1;
+    width: 90vw; 
+    max-width: 700px;
+    aspect-ratio: 1.5 / 1; 
+    max-height: 85vh;
+    transform-style: preserve-3d;
+    transform: translate3d(0,0,0) rotateX(10deg) rotateY(-10deg);
+    cursor: grab;
+    will-change: transform, aspect-ratio, width;
+    transition: aspect-ratio 0.4s ease, width 0.4s ease, max-width 0.4s ease;
+  }
+  .frame-container:active { cursor: grabbing; }
+
+  /* ── ESPESSURA DA MOLDURA ── */
+  .depth-layer {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #2a0b3a, #11051f);
+    border: 1px solid rgba(168,85,247,0.2);
+  }
+  .depth-1 { transform: translateZ(-5px); box-shadow: 0 5px 15px rgba(0,0,0,0.5); }
+  .depth-2 { transform: translateZ(-10px); box-shadow: 0 10px 20px rgba(0,0,0,0.6); }
+  .depth-3 { transform: translateZ(-15px); box-shadow: 0 15px 30px rgba(0,0,0,0.7); }
+  .depth-4 { transform: translateZ(-20px); box-shadow: 0 20px 40px rgba(0,0,0,0.8); }
+  .depth-5 { transform: translateZ(-25px); box-shadow: 0 25px 50px rgba(0,0,0,0.9), 0 0 60px rgba(217,70,239,0.5); }
+
+  /* Moldura Frontal */
+  .fancy-frame {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: #0a0616;
+    box-shadow: inset 0 0 15px rgba(0,0,0,0.9);
+    transform-style: preserve-3d;
+    border: 2px solid rgba(168,85,247,0.7);
+    padding: 12px;
+    overflow: hidden;
+  }
+
+  .fancy-frame::before {
+    content: '';
+    position: absolute; inset: 6px;
+    border: 1.5px solid rgba(244,114,182,0.8);
+    border-radius: 8px;
+    pointer-events: none;
+    z-index: 10;
+  }
+  .fancy-frame::after {
+    content: '';
+    position: absolute; inset: 12px;
+    border: 1px solid rgba(217,70,239,0.5);
+    border-radius: 6px;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  .ornament {
+    position: absolute;
+    top: -12px; left: 50%;
+    transform: translateX(-50%) translateZ(2px);
+    width: 50px; height: 20px;
+    background: linear-gradient(90deg, transparent, #f472b6, transparent);
+    border-radius: 50% 50% 0 0;
+    box-shadow: 0 -5px 15px rgba(244,114,182,0.8);
+    z-index: 15;
+  }
+
+  /* ── CANVAS DE ALTA RESOLUÇÃO ── */
+  .canvas-container {
+    position: relative;
+    width: 100%; height: 100%;
+    border-radius: 6px;
+    overflow: hidden;
+    transform: translate3d(0,0,0);
+    background: #0a0616;
+  }
+
+  canvas {
+    width: 100%; height: 100%;
+    display: block;
+  }
+
+  /* Reflexo de vidro */
+  .glass-reflection {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      135deg,
+      rgba(255,255,255,0.1) 0%,
+      rgba(255,255,255,0.02) 40%,
+      transparent 40.1%,
+      transparent 100%
+    );
+    pointer-events: none;
+    transform: translateZ(1px);
+    z-index: 20;
+  }
+
+  /* Placa 3D */
+  .title-plate {
+    position: absolute;
+    bottom: -20px; left: 50%;
+    transform: translateX(-50%) translateZ(70px);
+    background: linear-gradient(135deg, rgba(30,11,46,0.95), rgba(18,6,36,0.98));
+    border: 1px solid rgba(244,114,182,0.6);
+    border-radius: 20px;
+    padding: 8px 24px;
+    white-space: nowrap;
+    box-shadow: 0 10px 20px rgba(0,0,0,0.8), 0 0 15px rgba(217,70,239,0.5);
+    text-align: center;
+    backdrop-filter: blur(10px);
+  }
+
+  .title-plate h1 {
+    font-size: clamp(12px, 3.5vw, 14px);
+    font-weight: 800;
+    background: linear-gradient(135deg, #e9d5ff, #f472b6);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 8px #d946ef);
+    letter-spacing: 1px;
+  }
+  .title-plate p {
+    font-size: clamp(8px, 2vw, 10px);
+    color: #c084fc;
+    letter-spacing: 2px;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  /* ── UI / MENU DO MUSEU ── */
+  #back {
+    position: fixed; top: 14px; left: 14px; z-index: 12;
+    text-decoration: none; color: #e9d5ff; font-size: .78rem; font-weight: 600;
+    padding: 8px 14px; border-radius: 30px;
+    border: 1.5px solid rgba(217,70,239,.6);
+    background: rgba(18,6,36,.7);
+    backdrop-filter: blur(6px);
+  }
+  #back:active { transform: scale(.97); border-color: #f472b6; }
+
+  #mode-selector {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 10px; z-index: 50;
+    background: rgba(18,6,36,0.8); backdrop-filter: blur(10px);
+    padding: 8px; border-radius: 30px; border: 1px solid rgba(217,70,239,0.5);
+  }
+
+  .mode-btn {
+    background: transparent; border: none; color: #c084fc;
+    font-size: 0.75rem; font-weight: 700; padding: 8px 16px;
+    border-radius: 20px; cursor: pointer; transition: 0.3s;
+    letter-spacing: 1px;
+  }
+  .mode-btn.active {
+    background: linear-gradient(135deg, #a855f7, #ec4899);
+    color: #fff; box-shadow: 0 0 15px rgba(217,70,239,0.6);
+  }
+
+  #hint {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%);
+    background: rgba(18,6,36,.75); backdrop-filter: blur(8px);
+    border: 1px solid rgba(217,70,239,.5); border-radius: 12px;
+    padding: 6px 14px; font-size: .72rem; color: #e9d5ff;
+    white-space: nowrap; pointer-events: none;
+    transition: opacity .6s; z-index: 10;
+  }
+  #hint.hidden { opacity: 0; }
+
+  .star {
+    position: absolute; width: 2px; height: 2px;
+    background: #fff; border-radius: 50%;
+    box-shadow: 0 0 4px #fff;
+    animation: twinkle linear infinite;
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.2; transform: scale(0.8); }
+    50% { opacity: 1; transform: scale(1.2); }
+  }
+</style>
+</head>
+<body>
+
+<div id="stars-bg"></div>
+<div class="glow-bg"></div>
+
+<a id="back" href="portal_eloisa.html">← portal</a>
+<div id="hint">arraste pra girar · pinça pra zoom ✦</div>
+
+<div class="frame-container" id="frame3D">
+  
+  <div class="depth-layer depth-1"></div>
+  <div class="depth-layer depth-2"></div>
+  <div class="depth-layer depth-3"></div>
+  <div class="depth-layer depth-4"></div>
+  <div class="depth-layer depth-5"></div>
+
+  <div class="fancy-frame">
+    <div class="ornament"></div>
+    
+    <div class="canvas-container" id="canvas-container">
+      <canvas id="artCanvas"></canvas>
+      <div class="glass-reflection"></div>
+    </div>
+  </div>
+
+  <div class="title-plate">
+    <h1>O céu que te viu a primeira vez</h1>
+    <p>ELOÍSA · 14 · 12 · 2015</p>
+  </div>
+</div>
+
+<div id="mode-selector">
+  <button class="mode-btn active" onclick="setMode(1)">Pôster</button>
+  <button class="mode-btn" onclick="setMode(2)">Estrelas</button>
+  <button class="mode-btn" onclick="setMode(3)">Mensagem</button>
+</div>
+
+<script>
+  // ─── 1. Estrelas de Fundo ───
+  const bg = document.getElementById('stars-bg');
+  for (let i = 0; i < 50; i++) {
+    const star = document.createElement('div');
+    star.className = 'star';
+    star.style.left = Math.random() * 100 + 'vw';
+    star.style.top = Math.random() * 100 + 'vh';
+    star.style.animationDuration = (Math.random() * 2 + 1) + 's';
+    star.style.animationDelay = Math.random() * 2 + 's';
+    bg.appendChild(star);
+  }
+
+  // ─── 2. Configuração do Canvas Nítido ───
+  const canvas = document.getElementById('artCanvas');
+  const ctx = canvas.getContext('2d');
+  const container = document.getElementById('canvas-container');
+  
+  let currentMode = 1;
+  let isLoaded = false;
+
+  const imgBase = new Image();
+  const imgCircle = new Image();
+  const imgText = new Image();
+
+  imgBase.onload = onImgLoad;
+  imgCircle.onload = onImgLoad;
+  imgText.onload = onImgLoad;
+
+  imgBase.src = './imgs/mapa.png';
+  imgCircle.src = './imgs/mapa2.png';
+  imgText.src = './imgs/mapa3.png';
+
+
+  let loadedCount = 0;
+  function onImgLoad() {
+    loadedCount++;
+    if (loadedCount === 3) {
+      isLoaded = true;
+      resizeCanvas();
+    }
+  }
+  imgBase.onload = onImgLoad;
+  imgCircle.onload = onImgLoad;
+  imgText.onload = onImgLoad;
+
+  // Função que ajusta a resolução do canvas baseada no zoom
+  function resizeCanvas() {
+    const rect = container.getBoundingClientRect();
+    // AQUI ESTÁ O SEGREDO: Multiplicamos por 4 para ter uma super-resolução
+    // Assim, quando der zoom, o canvas já tem pixels de sobra.
+    const superRes = 4; 
+    const dpr = window.devicePixelRatio || 1;
+    
+    canvas.width = rect.width * dpr * superRes;
+    canvas.height = rect.height * dpr * superRes;
+
+    drawCanvas();
+  }
+
+  // Função que redesenha o Canvas
+  function drawCanvas() {
+    if (!isLoaded) return;
+
+    const w = canvas.width;
+    const h = canvas.height;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Função pra desenhar imagem mantendo a proporção e sem borrar
+    function drawContain(img, darken = false) {
+      if (!img.complete || img.width === 0) return;
+      
+      if (darken) {
+        ctx.filter = 'blur(20px) brightness(0.3)';
+        ctx.drawImage(imgBase, 0, 0, w, h);
+        ctx.filter = 'none';
+      }
+
+      const imgRatio = img.width / img.height;
+      const canvasRatio = w / h;
+      let drawW, drawH, offsetX, offsetY;
+
+      if (canvasRatio > imgRatio) {
+        drawH = h;
+        drawW = h * imgRatio;
+        offsetX = (w - drawW) / 2;
+        offsetY = 0;
+      } else {
+        drawW = w;
+        drawH = w / imgRatio;
+        offsetX = 0;
+        offsetY = (h - drawH) / 2;
+      }
+
+      ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+    }
+
+    if (currentMode === 1) {
+      // Modo 1: Pôster horizontal
+      ctx.drawImage(imgBase, 0, 0, w, h);
+    } 
+    else if (currentMode === 2) {
+      // Modo 2: Estrelas
+      drawContain(imgBase, true); // Fundo escuro
+      drawContain(imgCircle, false); // Círculo
+    } 
+    else if (currentMode === 3) {
+      // Modo 3: Texto
+      drawContain(imgBase, true); // Fundo escuro
+      drawContain(imgText, false); // Texto
+    }
+  }
+
+  // ─── 3. Lógica de Modo e Mudança de Proporção ───
+  const frame = document.getElementById('frame3D');
+  const modes = {
+    1: { ratio: 1.5 / 1, width: '90vw', max: '700px' }, // Horizontal
+    2: { ratio: 1 / 1,   width: '85vw', max: '450px' }, // Quadrado
+    3: { ratio: 1 / 1,   width: '85vw', max: '450px' }  // Quadrado
+  };
+
+  function setMode(modeNum) {
+    currentMode = modeNum;
+    document.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.mode-btn')[modeNum - 1].classList.add('active');
+
+    const config = modes[modeNum];
+    frame.style.aspectRatio = config.ratio;
+    frame.style.width = config.width;
+    frame.style.maxWidth = config.max;
+
+    // Espera a transição da moldura acabar e redesenha
+    setTimeout(resizeCanvas, 450);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+
+  // ─── 4. Controles 3D (Rotação e Zoom) ───
+  const hint = document.getElementById('hint');
+  let rotX = 10, rotY = -10;
+  let targetRotX = 10, targetRotY = -10;
+  let scale = 1, targetScale = 1;
+  
+  let isDragging = false, lastX = 0, lastY = 0;
+  const pointers = new Map();
+  let pinchStartDist = 0, pinchStartScale = 1, isPinching = false;
+
+  document.body.addEventListener('touchmove', (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  }, { passive: false });
+
+  frame.addEventListener('pointerdown', (e) => {
+    if(e.target.closest('#mode-selector')) return;
+    
+    e.preventDefault();
+    frame.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    hint.classList.add('hidden');
+
+    if (pointers.size === 1) {
+      isDragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      isPinching = false;
+    } else if (pointers.size === 2) {
+      isDragging = false;
+      isPinching = true;
+      const [a, b] = [...pointers.values()];
+      pinchStartDist = Math.hypot(a.x - b.x, a.y - b.y);
+      pinchStartScale = targetScale;
+    }
+  });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (isPinching && pointers.size >= 2) {
+      const [a, b] = [...pointers.values()];
+      const dist = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinchStartDist > 0) {
+        const ratio = dist / pinchStartDist;
+        targetScale = Math.max(0.5, Math.min(3.0, pinchStartScale * ratio));
+      }
+    } else if (isDragging && pointers.size === 1) {
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      
+      targetRotY += dx * 0.4;
+      targetRotX -= dy * 0.4;
+      targetRotX = Math.max(-50, Math.min(50, targetRotX));
+    }
+  });
+
+  window.addEventListener('pointerup', (e) => {
+    pointers.delete(e.pointerId);
+    if (pointers.size === 0) {
+      isDragging = false;
+      isPinching = false;
+    } else if (pointers.size === 1) {
+      isPinching = false;
+      isDragging = true;
+      const [a] = [...pointers.values()];
+      lastX = a.x;
+      lastY = a.y;
+    }
+  });
+
+  window.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    targetScale = Math.max(0.5, Math.min(3.0, targetScale * Math.exp(-e.deltaY * 0.001)));
+  }, { passive: false });
+
+  // ─── 5. Animação ───
+  function animate() {
+    rotX += (targetRotX - rotX) * 0.1;
+    rotY += (targetRotY - rotY) * 0.1;
+    scale += (targetScale - scale) * 0.15;
+
+    frame.style.transform = `translate3d(0,0,0) scale(${scale}) rotateX(${rotX}deg) rotateY(${rotY}deg)`;
+    requestAnimationFrame(animate);
+  }
+  
+  animate();
+</script>
+
+  <script src="audio_eloisa.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Para a Eloísa · 10 Anos</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:#090414;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    display:flex;align-items:center;justify-content:center}
+  canvas{position:fixed;inset:0;width:100%;height:100%}
+  .ui{position:fixed;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;z-index:2;
+    padding:24px;text-align:center;pointer-events:none}
+  h1{font-size:clamp(1.4rem,6vw,2.4rem);font-weight:800;letter-spacing:4px;
+    background:linear-gradient(135deg,#e9d5ff,#d946ef,#f472b6);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 30px #a855f7) drop-shadow(0 0 60px #d946ef);
+    margin-bottom:8px;opacity:0;animation:fadeIn 1.4s .3s forwards}
+  .ten{font-size:clamp(4rem,22vw,8rem);font-weight:900;line-height:.9;
+    background:linear-gradient(180deg,#f472b6,#a855f7 70%,#6b21a8);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 25px #ec4899) drop-shadow(0 0 70px #a855f7);
+    opacity:0;animation:fadeIn 1.6s .6s forwards, float 3.4s 1s ease-in-out infinite}
+  .name{font-size:clamp(1rem,4vw,1.4rem);font-weight:700;letter-spacing:9px;
+    color:#f3e8ff;text-shadow:0 0 20px #d946ef,0 0 40px #a855f7;
+    margin-bottom:34px;opacity:0;animation:fadeIn 1.4s .9s forwards}
+  .sub{font-size:.9rem;color:#c084fc;line-height:1.6;max-width:320px;
+    margin-bottom:30px;opacity:0;animation:fadeIn 1.4s 1.2s forwards}
+  .btn{pointer-events:auto;background:linear-gradient(135deg,#a855f7,#ec4899);
+    border:none;color:#fff;font-weight:800;font-size:1rem;padding:16px 40px;
+    border-radius:60px;cursor:pointer;letter-spacing:1.5px;text-transform:uppercase;
+    box-shadow:0 0 40px #d946ef,0 6px 0 #4a1d6d;opacity:0;
+    animation:fadeIn 1s 1.6s forwards;transition:transform .15s;
+    -webkit-tap-highlight-color:transparent}
+  .btn:active{transform:translateY(3px)}
+  @keyframes fadeIn{to{opacity:1}}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui">
+  <h1>FELIZ ANIVERSÁRIO</h1>
+  <div class="ten">10</div>
+  <div class="name">E L O Í S A</div>
+  <div class="sub">Fiz um portal cheio de coisas pra você<br>Um mundo pra girar e uma máquina do tempo</div>
+  <button class="btn" onclick="location.href='portal_eloisa.html'">Abrir o Portal</button>
+</div>
+
+<script>
+const cv = document.getElementById('c');
+const gl = cv.getContext('webgl', {antialias:true, alpha:true})
+       || cv.getContext('experimental-webgl');
+if (gl) {
+  let W=1,H=1;
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio||1,2);
+    cv.width = Math.floor(innerWidth*dpr);
+    cv.height = Math.floor(innerHeight*dpr);
+    gl.viewport(0,0,cv.width,cv.height);
+    W = cv.width; H = cv.height;
+  }
+  resize(); addEventListener('resize', resize);
+
+  const N = 3500;
+  const pos = new Float32Array(N*3);
+  const col = new Float32Array(N*3);
+  const seed = new Float32Array(N);
+  const sizes = new Float32Array(N);
+  let s = 1412;
+  const rnd = () => { s = (s*1664525+1013904223)>>>0; return s/4294967296; };
+  const palette = [[0.66,0.33,0.97],[0.85,0.30,0.94],[0.96,0.45,0.71],[0.91,0.83,1.0]];
+  for (let i=0;i<N;i++){
+    const r = Math.pow(rnd(),0.6)*Math.min(W,H)*0.55;
+    const a = rnd()*Math.PI*2;
+    pos[i*3]   = Math.cos(a)*r;
+    pos[i*3+1] = Math.sin(a)*r;
+    pos[i*3+2] = 0;
+    const c = palette[(rnd()*palette.length)|0];
+    const v = 0.5 + rnd()*0.5;
+    col[i*3]=c[0]*v; col[i*3+1]=c[1]*v; col[i*3+2]=c[2]*v;
+    seed[i] = rnd();
+    sizes[i] = 1.5 + rnd()*3.0;
+  }
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([...pos,...col,...seed,...sizes]), gl.STATIC_DRAW);
+
+  const vs = `
+    attribute vec3 aPos; attribute vec3 aCol;
+    attribute float aSeed; attribute float aSize;
+    uniform float uT, uAsp, uW;
+    varying vec3 vCol; varying float vA;
+    void main(){
+      vec3 p = aPos;
+      float t = uT*(0.6 + aSeed*0.6);
+      p.x += sin(t + aSeed*6.28)*12.0;
+      p.y += cos(t*0.8 + aSeed*6.28)*12.0;
+      float px = (p.x / (uW*0.5)) * (uAsp>1.0?1.0/uAsp:1.0);
+      float py = p.y / (uW*0.5);
+      gl_Position = vec4(px, py, 0.0, 1.0);
+      gl_PointSize = aSize * (1.0 + 0.4*sin(uT*2.0 + aSeed*20.0));
+      vCol = aCol;
+      vA = 0.55 + 0.45*sin(uT*1.5 + aSeed*15.0);
+    }`;
+  const fs = `
+    precision mediump float;
+    varying vec3 vCol; varying float vA;
+    void main(){
+      vec2 d = gl_PointCoord-0.5;
+      float r2 = dot(d,d);
+      if (r2>0.25) discard;
+      float a = smoothstep(0.25,0.0,r2);
+      gl_FragColor = vec4(vCol, a*vA);
+    }`;
+  function sh(t,src){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(s);return s;}
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER,vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  const loc = {};
+  ['aPos','aCol','aSeed','aSize'].forEach(n=>loc[n]=gl.getAttribLocation(prog,n));
+  const U = {};
+  ['uT','uAsp','uW'].forEach(n=>U[n]=gl.getUniformLocation(prog,n));
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  const S = 8*4;
+  gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos,3,gl.FLOAT,false,S,0);
+  gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol,3,gl.FLOAT,false,S,12);
+  gl.enableVertexAttribArray(loc.aSeed); gl.vertexAttribPointer(loc.aSeed,1,gl.FLOAT,false,S,24);
+  gl.enableVertexAttribArray(loc.aSize); gl.vertexAttribPointer(loc.aSize,1,gl.FLOAT,false,S,28);
+
+  let t0 = performance.now();
+  function loop(now){
+    const t = (now-t0)/1000;
+    gl.clearColor(0.035,0.004,0.06,1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(U.uT, t);
+    gl.uniform1f(U.uAsp, W/H);
+    gl.uniform1f(U.uW, Math.min(W,H));
+    gl.drawArrays(gl.POINTS, 0, N);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+}
+</script>
+  <script src="audio_eloisa.js" defer></script>
+</body>
+</html>

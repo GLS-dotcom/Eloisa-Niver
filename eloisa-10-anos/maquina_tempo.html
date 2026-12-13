@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
+<meta name="theme-color" content="#090414">
+<title>Máquina do Tempo · Eloísa · 10 Anos</title>
+<style>
+
+  /* Melhor controle de gestos no celular */
+#stage {
+  touch-action: none;
+  overscroll-behavior: contain;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#world {
+  touch-action: none;
+}
+
+.nav-btn {
+  touch-action: manipulation;
+}
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;background:#090414;overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+    -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+  #stage{position:fixed;inset:0;overflow:hidden}
+  
+  #world{position:absolute;width:1200px;height:4600px;left:0;top:0;
+    transform-origin:0 0;will-change:transform}
+
+  /* SVG da linha */
+  #connectors-svg{
+    position:absolute;left:0;top:0;width:1200px;height:4600px;
+    pointer-events:none;overflow:visible;
+  }
+  #connectors-svg path{
+    fill:none;
+    stroke-width:3;
+    stroke-linecap:round;
+  }
+  #connectors-svg .active-path{
+    stroke:url(#gradActive);
+    filter:url(#glowActive);
+  }
+  #connectors-svg .gray-path{
+    stroke:rgba(120,90,150,0.45);
+    stroke-width:2;
+    stroke-dasharray:8 10;
+  }
+  #connectors-svg .red-path{
+    stroke:rgba(239,68,68,0.7);
+    stroke-width:2.5;
+    stroke-dasharray:10 12;
+    filter:url(#glowRed);
+    animation:redDash 2s linear infinite;
+  }
+  @keyframes redDash{
+    to{ stroke-dashoffset: -44; }
+  }
+  #connectors-svg .highlight-18{
+    stroke:url(#gradHighlight);
+    stroke-width:4;
+    filter:url(#glowActive);
+  }
+
+  /* Holofote */
+  #spotlight{
+    position:absolute;
+    width:280px;height:280px;
+    border-radius:50%;
+    background:radial-gradient(circle, rgba(217,70,239,.55) 0%, rgba(168,85,247,.2) 40%, transparent 70%);
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+    z-index:1;
+    mix-blend-mode:screen;
+    transition:left .6s ease, top .6s ease;
+  }
+
+  .node{
+    position:absolute;width:0;height:0;
+    display:flex;align-items:center;justify-content:center;
+    pointer-events:none;
+    z-index:2;
+  }
+  .node .num{
+    position:absolute;
+    font-weight:900;line-height:1;font-size:80px;
+    background:linear-gradient(180deg,#e9d5ff,#f472b6 40%,#a855f7 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 18px #ec4899) drop-shadow(0 0 36px #a855f7);
+    transform:translate(-50%,-50%);
+    transition: transform .4s, filter .5s, opacity .5s;
+    pointer-events:auto;
+    white-space:nowrap;
+    text-align:center;
+    opacity:0.15;
+  }
+  .node.lit .num{
+    opacity:1;
+    filter:drop-shadow(0 0 20px #ec4899) drop-shadow(0 0 40px #a855f7);
+  }
+  .node.visited .num{
+    filter:drop-shadow(0 0 12px #a855f7) drop-shadow(0 0 24px #7c3aed);
+    opacity:.85;
+  }
+  .node.gray-node .num{
+    background:none;color:#4a3a5a;
+    -webkit-text-fill-color:#4a3a5a;
+    filter:drop-shadow(0 0 6px rgba(120,80,160,.3));
+    opacity:.55;
+  }
+  .node .label{
+    position:absolute;transform:translate(-50%,calc(50% + 55px));
+    font-size:12px;font-weight:700;color:#e9d5ff;
+    text-shadow:0 0 10px #a855f7;white-space:nowrap;
+    letter-spacing:.5px;
+    pointer-events:none;
+    opacity:0; transition:opacity .5s;
+  }
+  .node.lit .label{ opacity:1; }
+
+  /* Contorno tracejado vermelho em volta dos números 19 e 20 */
+  .node.ring-red .num::before{
+    content:'';
+    position:absolute;
+    left:50%; top:50%;
+    width:1.5em; height:1.5em;
+    transform:translate(-50%,-50%);
+    border:3px dashed rgba(239,68,68,0.85);
+    border-radius:50%;
+    box-shadow:0 0 18px rgba(239,68,68,.6), inset 0 0 14px rgba(239,68,68,.3);
+    animation:ringRedPulse 1.8s ease-in-out infinite;
+    pointer-events:none;
+    z-index:-1;
+  }
+  @keyframes ringRedPulse{
+    0%,100%{ opacity:.6; transform:translate(-50%,-50%) scale(1); }
+    50%     { opacity:1;  transform:translate(-50%,-50%) scale(1.06); }
+  }
+
+  /* Contorno especial roxo→rosa no número 18 */
+  .node.ring-highlight .num::before{
+    content:'';
+    position:absolute;
+    left:50%; top:50%;
+    width:1.8em; height:1.8em;
+    transform:translate(-50%,-50%);
+    border-radius:50%;
+    background: conic-gradient(
+      from 0deg,
+      #a855f7,
+      #d946ef,
+      #f472b6,
+      #d946ef,
+      #a855f7
+    );
+    -webkit-mask:
+      radial-gradient(circle, transparent 62%, #000 63%);
+    mask:
+      radial-gradient(circle, transparent 62%, #000 63%);
+    box-shadow:0 0 25px rgba(217,70,239,.8);
+    animation:ringHighlightSpin 4s linear infinite;
+    pointer-events:none;
+    z-index:-1;
+  }
+  @keyframes ringHighlightSpin{
+    to{ transform:translate(-50%,-50%) rotate(360deg); }
+  }
+
+  /* Barreira roxa */
+  #barrier{
+    position:absolute;
+    pointer-events:none;
+    background:
+      repeating-linear-gradient(0deg, rgba(217,70,239,.18) 0 2px, transparent 2px 14px),
+      repeating-linear-gradient(90deg, rgba(217,70,239,.10) 0 2px, transparent 2px 18px),
+      linear-gradient(180deg, rgba(217,70,239,.0) 0%, rgba(217,70,239,.22) 50%, rgba(217,70,239,.0) 100%);
+    border-top:1px dashed rgba(244,114,182,.5);
+    border-bottom:1px dashed rgba(244,114,182,.5);
+    animation:barrierPulse 2.5s ease-in-out infinite;
+    z-index:0;
+  }
+  @keyframes barrierPulse{
+    0%,100%{opacity:.6}
+    50%{opacity:1}
+  }
+  #barrier-label{
+    position:absolute;white-space:nowrap;color:#f472b6;font-weight:800;
+    font-size:14px;letter-spacing:2px;text-transform:uppercase;
+    text-shadow:0 0 14px #d946ef, 0 0 28px #a855f7;
+    pointer-events:none;transform:translate(-50%,-50%);
+    z-index:3;
+  }
+
+  /* Barreira vermelha */
+  #red-barrier{
+    position:absolute;
+    pointer-events:none;
+    background:
+      repeating-linear-gradient(0deg, rgba(239,68,68,.28) 0 2px, transparent 2px 12px),
+      repeating-linear-gradient(90deg, rgba(239,68,68,.18) 0 2px, transparent 2px 16px),
+      linear-gradient(180deg, rgba(239,68,68,.0) 0%, rgba(239,68,68,.35) 50%, rgba(239,68,68,.0) 100%);
+    border-top:2px dashed rgba(248,113,113,.7);
+    border-bottom:2px dashed rgba(248,113,113,.7);
+    animation:redBarrierPulse 1.8s ease-in-out infinite;
+    z-index:0;
+  }
+  @keyframes redBarrierPulse{
+    0%,100%{opacity:.65}
+    50%{opacity:1}
+  }
+  #red-barrier-label{
+    position:absolute;white-space:nowrap;color:#f87171;font-weight:900;
+    font-size:13px;letter-spacing:2px;text-transform:uppercase;
+    text-shadow:0 0 14px #ef4444, 0 0 28px #dc2626;
+    pointer-events:none;transform:translate(-50%,-50%);
+    z-index:3;
+  }
+
+  /* Modal de paciência */
+  #patience-modal{
+    position:fixed;inset:0;z-index:40;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(9,4,20,.88);backdrop-filter:blur(10px);
+    opacity:0;visibility:hidden;
+    transition:opacity .4s,visibility .4s;
+    padding:24px;text-align:center;
+  }
+  #patience-modal.show{opacity:1;visibility:visible}
+  #patience-modal .box{
+    background:linear-gradient(145deg,rgba(30,11,46,.98),rgba(18,6,36,.99));
+    border:2px solid rgba(239,68,68,.85);
+    border-radius:24px;padding:28px 24px;max-width:420px;
+    box-shadow:0 0 60px rgba(239,68,68,.6);
+    transform:scale(.92);
+    transition:transform .4s;
+  }
+  #patience-modal.show .box{transform:scale(1)}
+  #patience-modal .icon{
+    font-size:44px;margin-bottom:12px;
+    filter:drop-shadow(0 0 20px #ef4444);
+  }
+  #patience-modal h2{
+    font-size:1.3rem;font-weight:900;letter-spacing:1px;
+    background:linear-gradient(135deg,#fecaca,#f87171,#ef4444);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 0 14px #ef4444);
+    margin-bottom:10px;
+  }
+  #patience-modal p{
+    font-size:.95rem;line-height:1.65;color:#f3e8ff;
+    margin-bottom:20px;
+  }
+  #patience-modal button{
+    background:linear-gradient(135deg,#ef4444,#dc2626);
+    border:none;color:#fff;font-weight:800;font-size:1rem;
+    padding:12px 32px;border-radius:40px;cursor:pointer;
+    letter-spacing:.5px;box-shadow:0 0 26px rgba(239,68,68,.7);
+  }
+  #patience-modal button:active{transform:scale(.96)}
+
+  .hud{position:fixed;z-index:10;pointer-events:none;color:#e9d5ff;
+    text-shadow:0 0 12px #a855f7;font-weight:600;letter-spacing:.5px}
+  #title{top:14px;left:0;right:0;text-align:center;font-size:clamp(13px,4vw,19px);
+    background:linear-gradient(135deg,#e9d5ff,#f472b6);-webkit-background-clip:text;
+    background-clip:text;color:transparent;filter:drop-shadow(0 0 14px #d946ef)}
+  #subtitle{top:46px;left:0;right:0;text-align:center;font-size:clamp(10px,3vw,12px);opacity:.85}
+  #subtitle b{color:#f472b6}
+
+  #nav{
+    position:fixed;bottom:max(20px,env(safe-area-inset-bottom));
+    left:50%;transform:translateX(-50%);
+    display:flex;gap:14px;z-index:12;pointer-events:auto;
+  }
+  .nav-btn{
+    width:64px;height:64px;border-radius:50%;
+    border:2px solid rgba(244,114,182,.8);
+    background: linear-gradient(135deg, rgba(168,85,247,.9), rgba(236,72,153,.9));
+    color:#fff;font-weight:900;font-size:24px;line-height:1;
+    box-shadow:0 0 24px rgba(217,70,239,.7);
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;-webkit-tap-highlight-color:transparent;
+    transition:transform .12s, opacity .2s;
+  }
+  .nav-btn:active{transform:scale(.9)}
+  .nav-btn.disabled{opacity:.3;pointer-events:none}
+
+  #hint{position:fixed;bottom:max(96px,calc(env(safe-area-inset-bottom) + 76px));
+    left:50%;transform:translateX(-50%);
+    background:rgba(18,6,36,.78);backdrop-filter:blur(8px);
+    border:1px solid rgba(217,70,239,.5);border-radius:12px;
+    padding:8px 16px;font-size:clamp(10px,2.8vw,12px);color:#e9d5ff;
+    white-space:nowrap;transition:opacity .6s;z-index:11;pointer-events:none}
+  #hint.hidden{opacity:0}
+
+  #card{position:fixed;left:50%;bottom:max(96px,calc(env(safe-area-inset-bottom) + 76px));
+    transform:translateX(-50%) translateY(20px);
+    width:min(90%,420px);background:linear-gradient(145deg,rgba(30,11,46,.97),rgba(18,6,36,.99));
+    backdrop-filter:blur(20px);border:2px solid rgba(217,70,239,.85);border-radius:22px;
+    padding:22px;color:#f3e8ff;z-index:20;opacity:0;visibility:hidden;
+    transition:opacity .35s,transform .35s,visibility .35s;
+    box-shadow:0 0 60px rgba(168,85,247,.7);text-align:center;
+    display:flex;flex-direction:column;gap:10px;max-height:55vh;overflow-y:auto}
+  #card.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+  #card .title{font-size:1.2rem;font-weight:800;
+    background:linear-gradient(135deg,#e9d5ff,#f472b6);-webkit-background-clip:text;
+    background-clip:text;color:transparent}
+  #card .from{font-size:.82rem;color:#c084fc;font-weight:600}
+  #card .text{font-size:.95rem;line-height:1.6;color:#f5e6ff}
+  #card button{background:linear-gradient(135deg,#a855f7,#ec4899);border:none;color:#fff;
+    font-weight:700;font-size:1rem;padding:12px;border-radius:40px;cursor:pointer;
+    box-shadow:0 0 22px #d946ef;margin-top:4px}
+
+  #back{position:fixed;top:14px;left:14px;z-index:12;
+    text-decoration:none;color:#e9d5ff;font-size:.78rem;font-weight:600;
+    padding:8px 14px;border-radius:30px;
+    border:1.5px solid rgba(217,70,239,.6);background:rgba(18,6,36,.7);
+    backdrop-filter:blur(6px)}
+  #back:active{transform:scale(.97)}
+
+  @media (max-width:380px){
+    .nav-btn{width:56px;height:56px;font-size:22px}
+    .node .num{font-size:64px}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div id="world">
+    <svg id="connectors-svg" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gradActive" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f472b6"/>
+          <stop offset="100%" stop-color="#a855f7"/>
+        </linearGradient>
+        <linearGradient id="gradHighlight" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#a855f7"/>
+          <stop offset="50%" stop-color="#d946ef"/>
+          <stop offset="100%" stop-color="#f472b6"/>
+        </linearGradient>
+        <filter id="glowActive" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="4" result="blur"/>
+          <feMerge>
+            <feMergeNode in="blur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+        <filter id="glowRed" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feMerge>
+            <feMergeNode in="blur"/>
+            <feMergeNode in="SourceGraphic"/>
+          </feMerge>
+        </filter>
+      </defs>
+      <g id="paths-active"></g>
+      <g id="paths-gray"></g>
+      <g id="paths-red"></g>
+    </svg>
+
+    <div id="spotlight"></div>
+    <div id="barrier"></div>
+    <div id="barrier-label">✦ até aqui você chegou ✦</div>
+
+    <div id="red-barrier"></div>
+    <div id="red-barrier-label">✦ falta muito ainda ✦</div>
+  </div>
+</div>
+
+<a id="back" href="portal_eloisa.html">← portal</a>
+<div class="hud" id="title">Máquina do Tempo</div>
+<div class="hud" id="subtitle">ano <b id="cur-year">1</b> de 10</div>
+
+<div id="hint">arraste pra olhar · toque em <b>Avançar</b> ✦</div>
+
+<div id="nav">
+  <div class="nav-btn" id="prev-btn">‹</div>
+  <div class="nav-btn" id="next-btn">›</div>
+</div>
+
+<div id="card">
+  <div class="title" id="c-title"></div>
+  <div class="from" id="c-from"></div>
+  <div class="text" id="c-text"></div>
+  <button id="c-close">Continuar ✦</button>
+</div>
+
+<div id="patience-modal">
+  <div class="box">
+    <div class="icon">⏳</div>
+    <h2>Tem muito tempo ainda</h2>
+    <p>Calma, Eloísa 🙃 Ainda faltam muitos anos pela frente.<br>O importante é <b>aproveitar cada um</b> com calma.<br>O tempo passa no ritmo certo. ✦</p>
+    <button id="patience-close">Entendi ✦</button>
+  </div>
+</div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   CONFIG
+═══════════════════════════════════════════════════════════════ */
+const CONFIG = {
+  nome: "Eloísa",
+  recados: [
+    { ano:"1 ano",    from:"A Estrela",   ref:"a primeira luz da constelação", texto:"Você chegou e o céu ganhou uma estrela a mais. Que continue brilhando assim, sempre." },
+    { ano:"2 anos",   from:"O Vento",     ref:"o sopro que move as nuvens",    texto:"Que você encontre sempre um vento bom pra empurrar seus sonhos pra frente." },
+    { ano:"3 anos",   from:"A Lua",       ref:"a vigia das noites",             texto:"Que nunca te falte uma noite tranquila e um céu bonito pra olhar." },
+    { ano:"4 anos",   from:"O Mar",       ref:"as ondas que vão e voltam",      texto:"Que a vida te leve e te traga sempre pra perto de quem te faz bem." },
+    { ano:"5 anos",   from:"A Coruja",    ref:"a que vê no escuro",             texto:"Que você saiba enxergar o que os outros não veem, com calma e sabedoria." },
+    { ano:"6 anos",   from:"O Girassol",  ref:"o que segue o sol",              texto:"Que você nunca perca a vontade de procurar o lado bom das coisas." },
+    { ano:"7 anos",   from:"A Nuvem",     ref:"a que muda de forma",            texto:"Que você se permita mudar, crescer e se reinventar quantas vezes quiser." },
+    { ano:"8 anos",   from:"O Vagalume",  ref:"a luz pequena na noite",         texto:"Que a sua luz, mesmo pequena, ilumine os cantos escuros por onde passar." },
+    { ano:"9 anos",   from:"A Montanha",  ref:"a que fica de pé",               texto:"Que você tenha força pra continuar de pé nos dias difíceis e vista bonita nos fáceis." },
+    { ano:"10 anos",  from:"O Sol",       ref:"o que aquece tudo ao redor",     texto:"Dez anos de você aquecendo quem está por perto. Que venham muitos mais." }
+  ],
+  futuros: [11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   LAYOUT DO MUNDO
+═══════════════════════════════════════════════════════════════ */
+const NODE_SPACING_Y = 200;
+const NODE_SPACING_X = 110;
+const WORLD_CENTER_X = 600;
+const WORLD_START_Y  = 300;
+
+const nodes = [];
+
+/* 10 anos */
+for (let i=0;i<10;i++){
+  const n = i+1;
+  const side = (i % 2 === 0) ? -1 : 1;
+  const wx = WORLD_CENTER_X + side * NODE_SPACING_X;
+  const wy = WORLD_START_Y + i * NODE_SPACING_Y;
+  nodes.push({
+    num: n, wx, wy, blocked: false, visited: false, recado: i,
+    size: 1 + n * 0.06
+  });
+}
+
+/* barreira ROXA (entre 10 e 11) */
+const BARRIER_Y = WORLD_START_Y + 10 * NODE_SPACING_Y + 60;
+const FUTURE_START_Y = BARRIER_Y + 220;
+
+/* Futuros 11..20 */
+for (let i=0;i<CONFIG.futuros.length;i++){
+  const n = CONFIG.futuros[i];
+  const side = (i % 2 === 0) ? 1 : -1;
+  const wx = WORLD_CENTER_X + side * NODE_SPACING_X;
+  const wy = FUTURE_START_Y + i * NODE_SPACING_Y;
+  nodes.push({
+    num: n, wx, wy, blocked: true, visited: false,
+    size: 1 + n * 0.06
+  });
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   NOVO: barreira VERMELHA entre o 18 e o 19
+   O 18 está no índice 17 (0-based). O 19 no índice 18.
+   A barreira vermelha fica no meio do caminho entre eles.
+═══════════════════════════════════════════════════════════════ */
+const RED_BARRIER_Y = (nodes[17].wy + nodes[18].wy) / 2;
+
+/* ═══════════════════════════════════════════════════════════════
+   LINHAS SVG
+═══════════════════════════════════════════════════════════════ */
+const pathsActive = document.getElementById('paths-active');
+const pathsGray   = document.getElementById('paths-gray');
+const pathsRed    = document.getElementById('paths-red');
+
+function makeCurvePath(x1, y1, x2, y2){
+  const midY = (y1 + y2) / 2;
+  return `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+}
+
+/* linha colorida de 1 a 10 */
+for (let i=0;i<9;i++){
+  const a = nodes[i], b = nodes[i+1];
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', makeCurvePath(a.wx, a.wy, b.wx, b.wy));
+  p.setAttribute('class', 'active-path');
+  pathsActive.appendChild(p);
+}
+
+/* linha de 10 → 17 (cinza) + 17 → 18 (roxo→rosa) + 18 → 19 → 20 (vermelho tracejado) */
+for (let i=9;i<nodes.length-1;i++){
+  const a = nodes[i], b = nodes[i+1];
+  const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  p.setAttribute('d', makeCurvePath(a.wx, a.wy, b.wx, b.wy));
+
+  if (a.num === 17 && b.num === 18){
+    p.setAttribute('class', 'highlight-18');
+  } else if (a.num >= 18){
+    p.setAttribute('class', 'red-path');
+    pathsRed.appendChild(p);
+    continue;
+  } else {
+    p.setAttribute('class', 'gray-path');
+  }
+  pathsGray.appendChild(p);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CRIA OS NÓS
+═══════════════════════════════════════════════════════════════ */
+const worldEl = document.getElementById('world');
+
+nodes.forEach((nd, idx) => {
+  const el = document.createElement('div');
+  el.className = 'node';
+  if (nd.blocked) el.classList.add('gray-node');
+  if (nd.num === 18) el.classList.add('ring-highlight');
+  if (nd.num === 19 || nd.num === 20) el.classList.add('ring-red');
+
+  el.style.left = nd.wx + 'px';
+  el.style.top  = nd.wy + 'px';
+
+  const numEl = document.createElement('div');
+  numEl.className = 'num';
+  numEl.textContent = nd.num;
+  numEl.style.fontSize = (56 * nd.size) + 'px';
+
+  if (!nd.blocked){
+    numEl.style.pointerEvents = 'auto';
+    numEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      goToYear(nd.num);
+    });
+  }
+
+  el.appendChild(numEl);
+
+  if (!nd.blocked){
+    const lbl = document.createElement('div');
+    lbl.className = 'label';
+    lbl.textContent = CONFIG.recados[nd.recado].from;
+    lbl.style.fontSize = (11 * nd.size) + 'px';
+    el.appendChild(lbl);
+  }
+
+  worldEl.appendChild(el);
+  nd.el = el;
+  nd.numEl = numEl;
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   BARREIRAS
+═══════════════════════════════════════════════════════════════ */
+/* barreira roxa */
+const barrierEl = document.getElementById('barrier');
+barrierEl.style.left = (WORLD_CENTER_X - 600) + 'px';
+barrierEl.style.top  = (BARRIER_Y - 40) + 'px';
+barrierEl.style.width = '1200px';
+barrierEl.style.height = '80px';
+
+const barrierLabelEl = document.getElementById('barrier-label');
+barrierLabelEl.style.left = WORLD_CENTER_X + 'px';
+barrierLabelEl.style.top  = BARRIER_Y + 'px';
+
+/* barreira vermelha — entre 18 e 19 */
+const redBarrierEl = document.getElementById('red-barrier');
+redBarrierEl.style.left = (WORLD_CENTER_X - 600) + 'px';
+redBarrierEl.style.top  = (RED_BARRIER_Y - 50) + 'px';
+redBarrierEl.style.width = '1200px';
+redBarrierEl.style.height = '100px';
+
+const redBarrierLabelEl = document.getElementById('red-barrier-label');
+redBarrierLabelEl.style.left = WORLD_CENTER_X + 'px';
+redBarrierLabelEl.style.top  = RED_BARRIER_Y + 'px';
+
+/* ═══════════════════════════════════════════════════════════════
+   HOLOFOTE
+═══════════════════════════════════════════════════════════════ */
+const spotlightEl = document.getElementById('spotlight');
+
+function updateSpotlight(wx, wy){
+  spotlightEl.style.left = wx + 'px';
+  spotlightEl.style.top  = wy + 'px';
+}
+
+function lightUpTo(year){
+  for (let i=0;i<10;i++){
+    if (i < year) nodes[i].el.classList.add('lit');
+    else nodes[i].el.classList.remove('lit');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CÂMERA
+═══════════════════════════════════════════════════════════════ */
+const cam = { x: nodes[0].wx, y: nodes[0].wy, scale: 0.55 };
+const camTarget = { x: nodes[0].wx, y: nodes[0].wy, scale: 0.55 };
+
+function applyCamera(){
+  const offX = window.innerWidth / 2 - cam.x * cam.scale;
+  const offY = window.innerHeight / 2 - cam.y * cam.scale;
+  worldEl.style.transform = `translate(${offX}px, ${offY}px) scale(${cam.scale})`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   NAVEGAÇÃO
+═══════════════════════════════════════════════════════════════ */
+let currentYear = 1;
+const curYearEl = document.getElementById('cur-year');
+const nextBtn = document.getElementById('next-btn');
+const prevBtn = document.getElementById('prev-btn');
+const hint = document.getElementById('hint');
+
+function updateNav(){
+  prevBtn.classList.toggle('disabled', currentYear <= 1);
+  nextBtn.classList.toggle('disabled', currentYear >= 10);
+  curYearEl.textContent = currentYear;
+}
+
+function goToYear(n){
+  n = Math.max(1, Math.min(10, n));
+  if (n === currentYear) return;
+  currentYear = n;
+  const node = nodes[n-1];
+  camTarget.x = node.wx;
+  camTarget.y = node.wy;
+  camTarget.scale = 0.7 + (n - 1) * 0.03;
+
+  updateSpotlight(node.wx, node.wy);
+  lightUpTo(n);
+  updateNav();
+  hint.classList.add('hidden');
+  if (n === 10) {
+    try { localStorage.setItem('eloisa_maquina_done', '1'); } catch(e) {}
+  }
+  setTimeout(() => {
+    if (currentYear === n) openCard(n-1);
+  }, 350);
+}
+
+nextBtn.addEventListener('click', (e) => { e.stopPropagation(); goToYear(currentYear + 1); });
+prevBtn.addEventListener('click', (e) => { e.stopPropagation(); goToYear(currentYear - 1); });
+
+/* ═══════════════════════════════════════════════════════════════
+   CARD
+═══════════════════════════════════════════════════════════════ */
+const card = document.getElementById('card');
+const cTitle = document.getElementById('c-title');
+const cFrom = document.getElementById('c-from');
+const cText = document.getElementById('c-text');
+const cClose = document.getElementById('c-close');
+
+function openCard(idx){
+  if (idx < 0 || idx >= CONFIG.recados.length) return;
+  const r = CONFIG.recados[idx];
+  cTitle.textContent = r.ano + ' · ' + r.from;
+  cFrom.textContent = r.ref;
+  cText.textContent = r.texto;
+  card.classList.add('show');
+  nodes[idx].visited = true;
+  nodes[idx].el.classList.add('visited');
+}
+cClose.addEventListener('click', () => card.classList.remove('show'));
+
+/* ═══════════════════════════════════════════════════════════════
+   MODAL DE PACIÊNCIA
+═══════════════════════════════════════════════════════════════ */
+const patienceModal = document.getElementById('patience-modal');
+const patienceClose = document.getElementById('patience-close');
+let patienceShown = false;
+
+patienceClose.addEventListener('click', () => {
+  patienceModal.classList.remove('show');
+  camTarget.y = RED_BARRIER_Y - 120;
+});
+
+function showPatienceModal(){
+  if (patienceShown) return;
+  patienceShown = true;
+  patienceModal.classList.add('show');
+}
+patienceClose.addEventListener('click', () => { patienceShown = false; });
+
+// /* ═══════════════════════════════════════════════════════════════
+//    DRAG
+// ═══════════════════════════════════════════════════════════════ */
+// let dragging = false, lastX = 0, lastY = 0, moved = 0;
+// let dragStartCam = { x: 0, y: 0 };
+
+// document.getElementById('stage').addEventListener('pointerdown', e => {
+//   if (e.target.closest('.nav-btn') || e.target.closest('.num')) return;
+//   dragging = true;
+//   lastX = e.clientX; lastY = e.clientY; moved = 0;
+//   dragStartCam.x = camTarget.x;
+//   dragStartCam.y = camTarget.y;
+// });
+// window.addEventListener('pointermove', e => {
+//   if (!dragging) return;
+//   const dx = e.clientX - lastX;
+//   const dy = e.clientY - lastY;
+//   moved += Math.hypot(dx, dy);
+//   camTarget.x = dragStartCam.x - dx / cam.scale;
+//   camTarget.y = dragStartCam.y - dy / cam.scale;
+// });
+// window.addEventListener('pointerup', () => { dragging = false; });
+// window.addEventListener('pointercancel', () => { dragging = false; });
+
+// document.getElementById('stage').addEventListener('wheel', e => {
+//   e.preventDefault();
+//   camTarget.scale = Math.max(0.3, Math.min(2.0, camTarget.scale * Math.exp(-e.deltaY * 0.001)));
+// }, { passive:false });
+
+/* ═══════════════════════════════════════════════════════════════
+   CONTROLES DE CÂMERA — ARRASTO, PINÇA E ZOOM
+═══════════════════════════════════════════════════════════════ */
+
+const stage = document.getElementById('stage');
+
+const pointers = new Map();
+
+let gestureMode = 'none';
+let lastPointer = null;
+
+let pinchStartDistance = 0;
+let pinchStartScale = 0;
+let pinchWorldAnchor = { x: 0, y: 0 };
+
+const MIN_ZOOM = 0.30;
+const MAX_ZOOM = 2.00;
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function getDistance(a, b) {
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function getMidpoint(a, b) {
+  return {
+    x: (a.x + b.x) / 2,
+    y: (a.y + b.y) / 2
+  };
+}
+
+function getPointerPosition(event) {
+  return {
+    x: event.clientX,
+    y: event.clientY
+  };
+}
+
+/* Inicia arrasto ou zoom */
+stage.addEventListener('pointerdown', (e) => {
+  if (e.button !== undefined && e.button !== 0) return;
+
+  if (e.target.closest('.num')) return;
+
+  e.preventDefault();
+
+  pointers.set(e.pointerId, getPointerPosition(e));
+
+  try {
+    stage.setPointerCapture(e.pointerId);
+  } catch (error) {}
+
+  if (pointers.size === 1) {
+    gestureMode = 'pan';
+    lastPointer = getPointerPosition(e);
+  }
+
+  else if (pointers.size === 2) {
+    const pts = [...pointers.values()];
+
+    gestureMode = 'pinch';
+
+    pinchStartDistance = Math.max(
+      1,
+      getDistance(pts[0], pts[1])
+    );
+
+    pinchStartScale = camTarget.scale;
+
+    const midpoint = getMidpoint(pts[0], pts[1]);
+
+    /* Ponto do mundo que ficará sob o centro dos dedos */
+    pinchWorldAnchor = {
+      x: camTarget.x + (midpoint.x - window.innerWidth / 2) / camTarget.scale,
+      y: camTarget.y + (midpoint.y - window.innerHeight / 2) / camTarget.scale
+    };
+  }
+}, { passive: false });
+
+
+/* Atualiza arrasto e zoom */
+stage.addEventListener('pointermove', (e) => {
+  if (!pointers.has(e.pointerId)) return;
+
+  e.preventDefault();
+
+  const position = getPointerPosition(e);
+  pointers.set(e.pointerId, position);
+
+  /* Um dedo: movimentação do mapa */
+  if (pointers.size === 1 && gestureMode === 'pan') {
+    if (!lastPointer) {
+      lastPointer = position;
+      return;
+    }
+
+    const dx = position.x - lastPointer.x;
+    const dy = position.y - lastPointer.y;
+
+    camTarget.x -= dx / cam.scale;
+    camTarget.y -= dy / cam.scale;
+
+    lastPointer = position;
+  }
+
+  /* Dois dedos: zoom por pinça */
+  else if (pointers.size >= 2 && gestureMode === 'pinch') {
+    const pts = [...pointers.values()];
+
+    const distance = Math.max(
+      1,
+      getDistance(pts[0], pts[1])
+    );
+
+    const midpoint = getMidpoint(pts[0], pts[1]);
+
+    const zoomFactor = distance / pinchStartDistance;
+
+    const newScale = clamp(
+      pinchStartScale * zoomFactor,
+      MIN_ZOOM,
+      MAX_ZOOM
+    );
+
+    camTarget.scale = newScale;
+
+    /* Mantém o ponto central da pinça na mesma posição */
+    camTarget.x =
+      pinchWorldAnchor.x -
+      (midpoint.x - window.innerWidth / 2) / newScale;
+
+    camTarget.y =
+      pinchWorldAnchor.y -
+      (midpoint.y - window.innerHeight / 2) / newScale;
+  }
+}, { passive: false });
+
+
+/* Finaliza o gesto */
+function finishPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+
+  pointers.delete(e.pointerId);
+
+  if (pointers.size === 0) {
+    gestureMode = 'none';
+    lastPointer = null;
+  }
+
+  else if (pointers.size === 1) {
+    /* Se um dedo foi solto, o outro continua arrastando */
+    gestureMode = 'pan';
+    lastPointer = [...pointers.values()][0];
+  }
+}
+
+stage.addEventListener('pointerup', finishPointer);
+stage.addEventListener('pointercancel', finishPointer);
+stage.addEventListener('lostpointercapture', finishPointer);
+
+
+/* Zoom com roda do mouse */
+stage.addEventListener('wheel', (e) => {
+  e.preventDefault();
+
+  const oldScale = camTarget.scale;
+
+  const newScale = clamp(
+    oldScale * Math.exp(-e.deltaY * 0.0015),
+    MIN_ZOOM,
+    MAX_ZOOM
+  );
+
+  /* Zoom direcionado para a posição do cursor */
+  const worldX =
+    camTarget.x + (e.clientX - window.innerWidth / 2) / oldScale;
+
+  const worldY =
+    camTarget.y + (e.clientY - window.innerHeight / 2) / oldScale;
+
+  camTarget.scale = newScale;
+
+  camTarget.x =
+    worldX - (e.clientX - window.innerWidth / 2) / newScale;
+
+  camTarget.y =
+    worldY - (e.clientY - window.innerHeight / 2) / newScale;
+
+}, { passive: false });
+
+
+/* Impede menu de contexto durante a interação */
+stage.addEventListener('contextmenu', (e) => {
+  e.preventDefault();
+});
+
+
+/* ═══════════════════════════════════════════════════════════════
+   LOOP
+═══════════════════════════════════════════════════════════════ */
+function loop(){
+  cam.x += (camTarget.x - cam.x) * 0.16;
+  cam.y += (camTarget.y - cam.y) * 0.16;
+  cam.scale += (camTarget.scale - cam.scale) * 0.16;
+  applyCamera();
+
+  const sx = cam.x;
+  const sy = cam.y + 60;
+  spotlightEl.style.left = sx + 'px';
+  spotlightEl.style.top  = sy + 'px';
+
+  /* trava a câmera antes da barreira vermelha (entre 18 e 19) */
+  if (cam.y > RED_BARRIER_Y - 60){
+    camTarget.y = Math.min(camTarget.y, RED_BARRIER_Y - 80);
+    cam.y = Math.min(cam.y, RED_BARRIER_Y - 60);
+    showPatienceModal();
+  }
+
+  requestAnimationFrame(loop);
+}
+
+updateSpotlight(nodes[0].wx, nodes[0].wy);
+lightUpTo(1);
+updateNav();
+loop();
+</script>
+  <script src="audio_eloisa.js" defer></script>
+</body>
+</html>

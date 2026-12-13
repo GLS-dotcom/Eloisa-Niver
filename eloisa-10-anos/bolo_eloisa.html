@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=5,user-scalable=yes,viewport-fit=cover">
+<meta name="theme-color" content="#05010d">
+<title>O Bolo da Eloísa · 10 Anos</title>
+<style>
+  html,body{
+    margin:0;height:100%;background:#05010d;overflow:hidden;
+    -webkit-user-select:none;user-select:none;
+    -webkit-tap-highlight-color:transparent;
+    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  #gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  #hint{
+    position:fixed;left:50%;bottom:max(20px, env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    color:#e9d5ff;font:500 clamp(11px,3vw,13px)/1.4 system-ui,sans-serif;
+    text-align:center;background:rgba(18,6,36,.8);backdrop-filter:blur(6px);
+    -webkit-backdrop-filter:blur(6px);border-radius:10px;padding:8px 14px;
+    z-index:10;pointer-events:none;opacity:.9;
+    transition:opacity .6s;white-space:nowrap;
+  }
+  #hint.hidden{opacity:0}
+  #hint b{color:#f472b6}
+  #back{position:fixed;top:14px;left:14px;z-index:12;
+    text-decoration:none;color:#e9d5ff;font-size:.78rem;font-weight:600;
+    padding:8px 14px;border-radius:30px;
+    border:1.5px solid rgba(217,70,239,.6);background:rgba(18,6,36,.7);
+    backdrop-filter:blur(6px)}
+  #back:active{transform:scale(.97)}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hint">toque para <b>assoprar</b> as velas ✦</div>
+<a id="back" href="portal_eloisa.html">← portal</a>
+
+<script>
+
+/* ─── Só abre se terminou Galáxia + Máquina ─── */
+(function () {
+  let ok = false;
+  try {
+    ok = localStorage.getItem('eloisa_galaxia_done') === '1'
+      && localStorage.getItem('eloisa_maquina_done') === '1';
+  } catch (e) {}
+  if (!ok) {
+    location.replace('portal_eloisa.html');
+    return;
+  }
+})();
+
+/* ═════════════════════════════════════════════════════════════════════════
+   MOTOR WEBGL — BOLO 3D INTERATIVO
+   ═════════════════════════════════════════════════════════════════════════ */
+const TAU = Math.PI * 2;
+const cv = document.getElementById('gl');
+const hint = document.getElementById('hint');
+
+let gl = cv.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+      || cv.getContext('experimental-webgl', { antialias: true, alpha: false });
+if (!gl) { hint.textContent = 'WebGL indisponível'; throw new Error('no webgl'); }
+
+let _s = 20261110;
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a=0, b=1) => x<a?a:x>b?b:x;
+
+const C = {
+  boloBase: [0.42, 0.22, 0.12],
+  boloCreme: [0.95, 0.88, 0.82],
+  vela: [0.85, 0.25, 0.45],
+  chama: [1.0, 0.75, 0.2],
+  fumaca: [0.55, 0.55, 0.6],
+  roxo: [0.55, 0.15, 0.85],
+  rosa: [1.0, 0.45, 0.65],
+  polen: [1.0, 0.9, 0.35]
+};
+
+/* ═════════════════════════════════════════════════════════════════════════
+   GEOMETRIA DO BOLO
+   ═════════════════════════════════════════════════════════════════════════ */
+const PTS = []; // x, y, z, r, g, b, size, type
+
+function put(x, y, z, c, size, type) {
+  PTS.push(x, y, z, c[0], c[1], c[2], size, type);
+}
+
+function buildCake() {
+  // Base do bolo
+  for (let i = 0; i < 3200; i++) {
+    const u = rand();
+    const r = 1.55 * Math.sqrt(rand());
+    const th = rand() * TAU;
+    const x = Math.cos(th) * r;
+    const z = Math.sin(th) * r;
+    const y = -1.05 + u * 0.28;
+    put(x, y, z, C.boloBase, 2.1, 0);
+  }
+
+  // Cobertura ondulada
+  for (let i = 0; i < 2200; i++) {
+    const r = 1.55 * Math.sqrt(rand());
+    const th = rand() * TAU;
+    const x = Math.cos(th) * r;
+    const z = Math.sin(th) * r;
+    const y = -0.78 + Math.sin(r * 6) * 0.06;
+    put(x, y, z, C.boloCreme, 2.0, 0);
+  }
+
+  // 3 velas
+  const velas = [
+    { x: -0.55, z: 0.45 },
+    { x:  0.55, z: 0.45 },
+    { x:  0.00, z: -0.55 }
+  ];
+
+  velas.forEach(v => {
+    // Corpo da vela
+    for (let i = 0; i < 220; i++) {
+      const th = rand() * TAU;
+      const r = 0.07;
+      const x = v.x + Math.cos(th) * r;
+      const z = v.z + Math.sin(th) * r;
+      const y = -0.78 + rand() * 0.48;
+      put(x, y, z, C.vela, 1.6, 1);
+    }
+    // Chama
+    for (let i = 0; i < 180; i++) {
+      const th = rand() * TAU;
+      const r = Math.pow(rand(), 0.55) * 0.11;
+      const x = v.x + Math.cos(th) * r;
+      const z = v.z + Math.sin(th) * r;
+      const y = -0.28 + rand() * 0.22;
+      put(x, y, z, C.chama, 2.6, 2);
+    }
+  });
+
+  // Polvilho / polen decorativo
+  for (let i = 0; i < 400; i++) {
+    const r = 1.4 * Math.sqrt(rand());
+    const th = rand() * TAU;
+    const x = Math.cos(th) * r;
+    const z = Math.sin(th) * r;
+    const y = -0.72 + rnd(0, 0.08);
+    put(x, y, z, C.polen, 1.3, 0);
+  }
+}
+buildCake();
+
+const TOTAL_PTS = PTS.length / 8;
+
+/* ═════════════════════════════════════════════════════════════════════════
+   WEBGL SETUP
+   ═════════════════════════════════════════════════════════════════════════ */
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(PTS), gl.STATIC_DRAW);
+
+const VS = `
+attribute vec3 aPos;
+attribute vec3 aCol;
+attribute float aSize;
+attribute float aType;
+
+uniform mat3 uR;
+uniform float uT, uF, uAsp, uZoom;
+uniform float uBlow, uExplode, uFireworks;
+
+varying vec3 vCol;
+varying float vAlpha;
+
+void main() {
+  vec3 p = aPos;
+  float alpha = 1.0;
+  vec3 col = aCol;
+
+  // Flutuação suave
+  p.x += sin(uT * 1.8 + aPos.y * 4.0) * 0.012;
+  p.z += cos(uT * 1.8 + aPos.x * 4.0) * 0.012;
+
+  // ── Tipo 2: Chama ──
+  if (aType > 1.5 && aType < 2.5) {
+    if (uBlow > 0.05) {
+      // Vira fumaça e sobe
+      float bt = clamp(uBlow, 0.0, 1.0);
+      p.y += bt * (1.2 + aPos.y * 0.4) + bt * bt * 2.5;
+      p.x += sin(uT * 4.0 + aPos.x * 12.0) * bt * 0.7;
+      p.z += cos(uT * 3.5 + aPos.z * 10.0) * bt * 0.5;
+      // mistura chama → fumaça
+      vec3 chama = vec3(1.0, 0.75, 0.2);
+      vec3 fumaca = vec3(0.55, 0.55, 0.6);
+      col = mix(chama, fumaca, smoothstep(0.0, 0.55, bt));
+      alpha = 1.0 - smoothstep(0.25, 1.0, bt);
+    } else {
+      // Chama viva
+      p.y += sin(uT * 9.0 + aPos.x * 18.0) * 0.06;
+      p.x += cos(uT * 7.0 + aPos.z * 14.0) * 0.025;
+      col = vec3(1.0, 0.75 + 0.15 * sin(uT * 8.0 + aPos.x * 10.0), 0.18);
+    }
+  }
+  // ── Tipo 1: Vela ──
+  else if (aType > 0.5 && aType < 1.5) {
+    col = vec3(0.85, 0.25, 0.45);
+  }
+  // ── Bolo / polvilho ──
+  else {
+    col = aCol;
+  }
+
+  // ── Explosão mágica ──
+  if (uExplode > 0.02) {
+    float t = clamp(uExplode, 0.0, 1.0);
+    // espalha as partículas em uma nuvem colorida
+    vec3 target = vec3(
+      aPos.x * (1.0 + t * 2.8) + sin(aPos.y * 5.0 + aPos.z * 3.0) * t * 1.6,
+      aPos.y + t * 2.2 + cos(aPos.x * 4.0) * t * 1.1,
+      aPos.z * (1.0 + t * 2.5) + sin(aPos.x * 3.0 + aPos.y * 2.0) * t * 1.4
+    );
+    p = mix(p, target, smoothstep(0.0, 1.0, t));
+    // cores mágicas
+    vec3 roxo = vec3(0.55, 0.15, 0.85);
+    vec3 rosa = vec3(1.0, 0.4, 0.65);
+    col = mix(col, mix(roxo, rosa, fract(aPos.x * 3.0 + aPos.z * 2.0)), t * 0.85);
+    alpha *= 1.0 - smoothstep(0.7, 1.0, t) * 0.35;
+  }
+
+  // ── Fogos de artifício ──
+  if (uFireworks > 0.02) {
+    float f = clamp(uFireworks, 0.0, 1.0);
+    float phase = aPos.x * 7.0 + aPos.y * 5.0 + aPos.z * 4.0;
+    p.x += sin(phase + uT * 3.0) * f * 4.5;
+    p.y += cos(phase * 1.3 + uT * 2.5) * f * 4.0 + f * 1.5;
+    p.z += sin(phase * 0.8 + uT * 2.8) * f * 4.2;
+    vec3 roxo = vec3(0.6, 0.2, 0.95);
+    vec3 rosa = vec3(1.0, 0.35, 0.7);
+    col = mix(col, mix(roxo, rosa, fract(phase * 0.3)), f);
+    alpha *= 1.0 - smoothstep(0.6, 1.0, f) * 0.4;
+  }
+
+  vec3 q = uR * p;
+  float w = 6.0 - q.z;
+  gl_Position = vec4(q.x * uF / uAsp, (q.y + 0.15) * uF, -q.z * 0.12 * w, w);
+  gl_PointSize = aSize * (4.2 / w) * uZoom;
+  vCol = col;
+  vAlpha = alpha;
+}`;
+
+const FS = `
+precision mediump float;
+varying vec3 vCol;
+varying float vAlpha;
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  float r2 = dot(d, d);
+  if (r2 > 0.25) discard;
+  float a = smoothstep(0.25, 0.04, r2);
+  gl_FragColor = vec4(vCol, a * vAlpha);
+}`;
+
+function sh(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(s));
+    throw new Error(gl.getShaderInfoLog(s));
+  }
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+  console.error(gl.getProgramInfoLog(prog));
+  throw new Error(gl.getProgramInfoLog(prog));
+}
+gl.useProgram(prog);
+
+const locPos  = gl.getAttribLocation(prog, 'aPos');
+const locCol  = gl.getAttribLocation(prog, 'aCol');
+const locSize = gl.getAttribLocation(prog, 'aSize');
+const locType = gl.getAttribLocation(prog, 'aType');
+
+const U = {
+  R:         gl.getUniformLocation(prog, 'uR'),
+  T:         gl.getUniformLocation(prog, 'uT'),
+  F:         gl.getUniformLocation(prog, 'uF'),
+  Asp:       gl.getUniformLocation(prog, 'uAsp'),
+  Zoom:      gl.getUniformLocation(prog, 'uZoom'),
+  Blow:      gl.getUniformLocation(prog, 'uBlow'),
+  Explode:   gl.getUniformLocation(prog, 'uExplode'),
+  Fireworks: gl.getUniformLocation(prog, 'uFireworks')
+};
+
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.enableVertexAttribArray(locPos);  gl.vertexAttribPointer(locPos,  3, gl.FLOAT, false, 32, 0);
+gl.enableVertexAttribArray(locCol);  gl.vertexAttribPointer(locCol,  3, gl.FLOAT, false, 32, 12);
+gl.enableVertexAttribArray(locSize); gl.vertexAttribPointer(locSize, 1, gl.FLOAT, false, 32, 24);
+gl.enableVertexAttribArray(locType); gl.vertexAttribPointer(locType, 1, gl.FLOAT, false, 32, 28);
+
+/* ═════════════════════════════════════════════════════════════════════════
+   INTERAÇÃO
+   ═════════════════════════════════════════════════════════════════════════ */
+let clickState = 0; // 0=velas, 1=assoprado, 2=explodido, 3=fogos
+let blowProgress = 0;
+let explodeProgress = 0;
+let fireworksProgress = 0;
+
+const view = { rotX: 0.25, rotY: 0, tRotX: 0.25, tRotY: 0, zoom: 1.25, tZoom: 1.25 };
+const pointers = new Map();
+let pinchStartDist = 0, pinchStartZoom = 1, pinchActive = false;
+let dragLastX = 0, dragLastY = 0, dragActive = false;
+let pointerDownX = 0, pointerDownY = 0, moved = false;
+
+cv.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 1) {
+    dragActive = true;
+    dragLastX = e.clientX; dragLastY = e.clientY;
+    pointerDownX = e.clientX; pointerDownY = e.clientY;
+    moved = false;
+    pinchActive = false;
+  } else if (pointers.size === 2) {
+    dragActive = false; pinchActive = true;
+    const [a, b] = [...pointers.values()];
+    pinchStartDist = Math.hypot(a.x - b.x, a.y - b.y);
+    pinchStartZoom = view.tZoom;
+  }
+});
+
+cv.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  e.preventDefault();
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) > 10) moved = true;
+
+  if (pinchActive && pointers.size >= 2) {
+    const arr = [...pointers.values()];
+    const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+    if (pinchStartDist > 0) view.tZoom = clamp(pinchStartZoom * (d / pinchStartDist), 0.5, 5);
+  } else if (dragActive && pointers.size === 1) {
+    const dx = e.clientX - dragLastX, dy = e.clientY - dragLastY;
+    dragLastX = e.clientX; dragLastY = e.clientY;
+    view.tRotY += dx * 0.008;
+    view.tRotX = clamp(view.tRotX + dy * 0.008, -1.2, 1.2);
+  }
+});
+
+function endPointer(e) {
+  if (!pointers.has(e.pointerId)) return;
+  pointers.delete(e.pointerId);
+
+  if (pointers.size === 0) {
+    // clique curto = avançar estado
+    if (!moved && Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY) < 12) {
+      if (clickState === 0) {
+        clickState = 1;
+        hint.textContent = 'boa! agora toque para a mágica acontecer ✦';
+      } else if (clickState === 1) {
+        clickState = 2;
+        hint.textContent = 'agora toque para soltar os fogos ✦';
+      } else if (clickState === 2) {
+        clickState = 3;
+        hint.classList.add('hidden');
+      }
+    }
+    dragActive = false; pinchActive = false;
+  } else if (pointers.size === 1) {
+    pinchActive = false; dragActive = true;
+    const p = [...pointers.values()][0];
+    dragLastX = p.x; dragLastY = p.y;
+  }
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('pointerleave', endPointer);
+
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  view.tZoom = clamp(view.tZoom * Math.exp(-e.deltaY * 0.0015), 0.5, 5);
+}, { passive: false });
+
+/* ═════════════════════════════════════════════════════════════════════════
+   RESIZE + LOOP
+   ═════════════════════════════════════════════════════════════════════════ */
+let W = 1, H = 1;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width  = Math.floor(window.innerWidth  * dpr);
+  cv.height = Math.floor(window.innerHeight * dpr);
+  gl.viewport(0, 0, cv.width, cv.height);
+  W = cv.width; H = cv.height;
+}
+resize();
+window.addEventListener('resize', resize);
+
+let t = 0, last = performance.now();
+
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  t += dt;
+
+  // progresso das animações
+  if (clickState >= 1 && blowProgress < 1)      blowProgress      = Math.min(1, blowProgress + dt * 0.55);
+  if (clickState >= 2 && explodeProgress < 1)   explodeProgress   = Math.min(1, explodeProgress + dt * 0.35);
+  if (clickState >= 3 && fireworksProgress < 1) fireworksProgress = Math.min(1, fireworksProgress + dt * 0.28);
+
+  view.rotX += (view.tRotX - view.rotX) * 0.12;
+  view.rotY += (view.tRotY - view.rotY) * 0.12;
+  view.zoom += (view.tZoom - view.zoom) * 0.15;
+
+  const cy = Math.cos(view.rotY), sy = Math.sin(view.rotY);
+  const cx = Math.cos(view.rotX), sx = Math.sin(view.rotX);
+  const R = [cy, sx*sy, -cx*sy,  0, cx, sx,  sy, -sx*cy, cx*cy];
+
+  const asp = W / H;
+  const uF = 3.4;
+
+  gl.clearColor(0.02, 0.01, 0.05, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+  gl.uniformMatrix3fv(U.R, false, R);
+  gl.uniform1f(U.T, t);
+  gl.uniform1f(U.F, uF);
+  gl.uniform1f(U.Asp, asp);
+  gl.uniform1f(U.Zoom, view.zoom);
+  gl.uniform1f(U.Blow, blowProgress);
+  gl.uniform1f(U.Explode, explodeProgress);
+  gl.uniform1f(U.Fireworks, fireworksProgress);
+
+  gl.drawArrays(gl.POINTS, 0, TOTAL_PTS);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+  <script src="audio_eloisa.js" defer></script>
+</body>
+</html>
